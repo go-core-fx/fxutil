@@ -4,14 +4,15 @@ import (
 	"context"
 
 	"go.uber.org/fx"
+	"go.uber.org/zap"
 )
 
 type Runnable interface {
 	Run(ctx context.Context) error
 }
 
-func RegisterRunnable[T Runnable]() func(lc fx.Lifecycle, sh fx.Shutdowner, r T) {
-	return func(lc fx.Lifecycle, sh fx.Shutdowner, r T) {
+func RegisterRunnable[T Runnable]() func(logger *zap.Logger, lc fx.Lifecycle, sh fx.Shutdowner, r T) {
+	return func(logger *zap.Logger, lc fx.Lifecycle, sh fx.Shutdowner, r T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		waitCh := make(chan struct{})
 
@@ -19,6 +20,7 @@ func RegisterRunnable[T Runnable]() func(lc fx.Lifecycle, sh fx.Shutdowner, r T)
 			OnStart: func(_ context.Context) error {
 				go func() {
 					if err := r.Run(ctx); err != nil {
+						logger.Error("runnable failed", zap.Error(err))
 						_ = sh.Shutdown()
 					}
 					close(waitCh)
